@@ -1,13 +1,30 @@
 # Prompt Nav for herdr
 
-A [herdr](https://herdr.dev) plugin that lists the prompts you sent in an agent pane and jumps to one on Enter.
+A [herdr](https://herdr.dev) plugin and Herdr app mod that lists the prompts you sent in an agent pane and jumps to one on Enter.
 
 Long agent sessions are mostly scrolling back to "what did I ask there". Prompt Nav reads the agent's own
 session log, shows your prompts in a popup over the pane, and scrolls the pane to the one you pick.
 
 Supported agents: **Claude Code** and **Codex**.
 
-## Install
+## Herdr app (v2)
+
+The `mods/prompt-nav` folder is a [Herdr app](https://herdr.dev) mod. Ask the agent in your Herdr app to add
+`github.com/IvanLutsenko/herdr-prompt-nav` (it follows [RECIPE.md](RECIPE.md)), or copy `mods/prompt-nav` into
+`~/.config/herdr-app/mods/` and run `herdr-app check ~/.config/herdr-app/mods/prompt-nav`.
+
+Open it from the command palette (**Prompt list**) with an agent terminal focused, or bind a key in
+`~/.config/herdr-app/keys.json`:
+
+```json
+{ "global": { "cmd-shift-j": "mod.open:prompt-nav" } }
+```
+
+The mod runs programs: `hc` (to find the agent's process and read the screen) and `python3` with `prompt-nav.py`
+(to read the agent's session log). For a terminal on another machine both run there, so that machine needs `python3`.
+Claude Code's session is found by its process id in `~/.claude/sessions/`, no hooks needed.
+
+## Install (herdr 0.9 TUI)
 
 ```sh
 herdr plugin install IvanLutsenko/herdr-prompt-nav
@@ -24,7 +41,8 @@ command = "ivanlutsenko.prompt-nav.open"
 
 `ctrl+p` is taken from every pane while bound. In Claude Code and shells it duplicates the Up arrow; pick another key if you rely on it.
 
-Requires `python3` on `PATH` (stdlib only), macOS or Linux.
+Requires `python3` on `PATH` (stdlib only), macOS or Linux. The parser lives in `mods/prompt-nav/prompt-nav.py`;
+the root `prompt-nav.py` is a link to it.
 
 ## Use
 
@@ -59,12 +77,14 @@ command = "ivanlutsenko.prompt-nav.open"
 
 ## How the jump works
 
+Both the plugin and the mod jump the same way.
+
 - **Fullscreen TUI** (Claude Code with `"tui": "fullscreen"`, Codex): the agent owns its scrollback, so the plugin sends
   `Ctrl+Home`/`Ctrl+End` and then `PageDown`/`PageUp` from the nearer end, reading the screen after each page until the
   prompt row (`❯ ` for Claude Code, `› ` for Codex) is visible. A long session takes a few seconds; do not type into
   the pane meanwhile.
 - **Inline rendering** (Claude Code with `"tui": "default"`): history is in herdr's scrollback, so the plugin finds the
-  row and scrolls herdr straight to it with `pane.scroll`, prompt second from the top.
+  row and scrolls herdr straight to it (`pane.scroll` in the plugin, `terminal.scroll` in the mod), prompt second from the top.
 
 ## Limits
 
@@ -74,6 +94,7 @@ command = "ivanlutsenko.prompt-nav.open"
 - Records the agents inject as user messages (task notifications, environment context, shell-mode output) are filtered by their known tags.
 - Prompts the agent no longer renders (e.g. before `/compact`) are listed but cannot be reached; the jump stops at the
   edge of the history.
+- Herdr app mod: the inline (scrollback) jump has not been tried live yet; the fullscreen jump has.
 - herdr's right-click pane menu cannot list plugin actions, so the entry point is a keybinding
   ([discussion #1722](https://github.com/herdrdev/herdr/discussions/1722)).
 

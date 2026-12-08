@@ -1,0 +1,4 @@
+{
+  "place": "none",
+  "palette": [{ "title": "Prompt list", "command": "mod.open", "args": { "name": "prompt-nav" }, "words": "prompts history jump" }]
+}

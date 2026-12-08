@@ -31,6 +31,22 @@ write(f"{home}/.claude/projects/-p/s1.jsonl", [
 ])
 assert pn.claude_prompts({"agent_session": {"value": "s1"}}) == ["first prompt", "with image [Image #1]", "/tui default", "<task>fix tests</task> as written"]
 
+# v2 mod: session id from ~/.claude/sessions/<pid>.json, else the newest transcript of the cwd's project
+write(f"{home}/.claude/projects/-p/s0.jsonl", [{"type": "user", "message": {"content": "older"}}])
+os.utime(f"{home}/.claude/projects/-p/s0.jsonl", (0, 0))
+os.makedirs(f"{home}/.claude/sessions")
+with open(f"{home}/.claude/sessions/42.json", "w") as f:
+    json.dump({"pid": 42, "sessionId": "s0"}, f)
+assert pn.list_prompts("claude", "42", "/p") == ["older"]
+assert pn.list_prompts("claude", "7", "/p")[0] == "first prompt"   # no pid file: newest transcript (s1)
+assert pn.list_prompts("claude", "7", "/none") == []
+# the CLI the mod runs: JSON on stdout, nonzero exit with a reason on stderr
+import subprocess, sys
+cli = lambda *a: subprocess.run([sys.executable, spec.origin, "--list", *a], capture_output=True, text=True)
+assert json.loads(cli("claude", "42", "/p").stdout) == ["older"]
+bad = cli("gemini", "1", "/p")
+assert bad.returncode != 0 and "gemini" in bad.stderr
+
 cwd = os.path.realpath(tempfile.mkdtemp())
 user = lambda t: {"type": "response_item", "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": t}]}}
 write(f"{home}/.codex/sessions/2026/01/01/rollout-a.jsonl", [
@@ -43,6 +59,7 @@ write(f"{home}/.codex/sessions/2026/01/01/rollout-b.jsonl", [  # newer, but a no
 ])
 assert pn.codex_prompts({"foreground_cwd": cwd}) == ["one\ntwo"]
 assert pn.codex_prompts({"foreground_cwd": "/elsewhere"}) == []
+assert pn.list_prompts("codex", "1", cwd) == ["one\ntwo"]
 
 needle = pn.first_line("one\ntwo")
 assert needle == "one"
